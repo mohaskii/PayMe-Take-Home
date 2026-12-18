@@ -12,12 +12,12 @@
     "postgres": "npm:postgres@^3.4.5"
   },
   "tasks": {
-    "dev": "deno serve --env-file=.env --allow-net --allow-env --allow-read --watch src/server.ts",
-    "start": "deno serve --env-file=.env --allow-net --allow-env --allow-read src/server.ts",
-    "migrate": "deno run --env-file=.env --allow-net --allow-env --allow-read src/db/migrate.ts",
+    "dev": "deno serve --env-file=.env.example -A --watch src/server.ts ",
+    "start": "deno serve --env-file=.env.example --allow-net --allow-env --allow-read src/server.ts",
+    "migrate": "deno run --env-file=.env.example --allow-net --allow-env --allow-read src/db/migrate.ts",
     "test": "deno test --env-file=.env.test --allow-net --allow-env --allow-read",
     "check": "deno check src/server.ts src/db/migrate.ts src/repositories/*.test.ts tests/*.ts",
-    "lint": "deno lint",
+    "lint": "deno lint",    
     "fmt": "deno fmt"
   }
 }

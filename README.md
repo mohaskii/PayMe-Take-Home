@@ -7,7 +7,7 @@ A REST API built with **Deno**, **`@01edu/api`**, and **PostgreSQL** that lets a
 ## Tech Stack & Why I Chose It
 
 - **Deno**: Gives you an all-in-one toolchain out of the box (`deno check`, `deno lint`, `deno fmt`, `deno test`) without installing or configuring ESLint, Prettier, Jest, or ts-node. It also has a clean standard library (`@std/*`) and explicit runtime permissions (`--allow-net`, `--allow-env`, `--allow-read`), making it cleaner and more secure by default than a typical Node setup.
-- **`@01edu/api`** ([github.com/01-edu/framework](https://github.com/01-edu/framework)): An open-source (MIT) backend toolkit that handles routing, input/output validation, logging, auth hooks, and auto-generated `/api/doc`. We used it at 01 Edu, I participated in its development, and I use it daily in my projects.
+- **`@01edu/api`** ([github.com/01-edu/framework](https://github.com/01-edu/framework)): An open-source (MIT) backend toolkit that handles routing, input/output validation, logging, auth hooks, and auto-generated `/api/doc`, with strong TypeScript definitions that work great with LSPs (end-to-end autocomplete and type inference). We used it at 01 Edu, I participated in its development, and I use it daily in my projects.
 - **PostgreSQL**: Chosen for ACID transactions, row-level locking (`FOR UPDATE`), `CHECK` constraints, and partial `UNIQUE` indexes—all essential when dealing with money, inventory, and payment states.
 
 ---
@@ -186,5 +186,7 @@ I used **Antigravity** as an AI coding assistant during this exercise.
   - Guided code quality with a custom TypeScript rule file (`clean-ts-code.md`) enforcing one error path per workflow, early returns, small single-purpose functions, positively named booleans, and strict typing.
   - Worked step-by-step by entity (`products` → `orders` → `payments`) and asked for plain user-story walkthroughs to verify every design decision.
 - **How Outputs Were Validated & Modified**:
-  - Simplified over-engineered pieces (e.g., removed an unnecessary `RequestBody<T>` mapped type in favor of clean DTO type assertions, and kept initial commits focused on core requirements before adding concurrency hardening).
+
   - Verified everything against real PostgreSQL using `deno task check`, `deno task lint`, and `deno task test` (all 21 test steps passing).
+  - Manually reviewed every AI-generated diff before keeping it, checking SQL queries, transaction boundaries, error paths, and validation logic rather than accepting the changes as-is.
+
