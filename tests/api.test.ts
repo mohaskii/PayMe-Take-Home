@@ -84,7 +84,7 @@ Deno.test({
         name: 'Digital Gift Card',
         priceCents: 1000,
       } as CreateProductPayload)
-      
+
       assertEquals(giftCardRes.status, 201)
       const giftCard = await giftCardRes.json() as ProductDto
       assertEquals(giftCard.stockQuantity, undefined)
@@ -214,18 +214,35 @@ Deno.test({
         assertEquals(view.expired, false)
         assertEquals(view.order.id, orderId)
 
-        // Start async payment
-        const payRes = await request('POST', '/api/checkout/pay', {
-          token: checkoutToken,
-          idempotencyKey: 'pay_idem_001',
-          simulateOutcome: 'paid',
-        } as PayCheckoutPayload)
+        // Start async payment (including a simultaneous identical idempotent retry)
+        const [payRes, concurrentRetryRes] = await Promise.all([
+          request('POST', '/api/checkout/pay', {
+            token: checkoutToken,
+            idempotencyKey: 'pay_idem_001',
+            simulateOutcome: 'paid',
+          } as PayCheckoutPayload),
+          request('POST', '/api/checkout/pay', {
+            token: checkoutToken,
+            idempotencyKey: 'pay_idem_001',
+            simulateOutcome: 'paid',
+          } as PayCheckoutPayload),
+        ])
         assertEquals(payRes.status, 202)
+        assertEquals(concurrentRetryRes.status, 202)
         const pendingPayment = await payRes.json() as PaymentDto
+        const concurrentRetry = await concurrentRetryRes.json() as PaymentDto
         assertEquals(pendingPayment.status, 'pending')
         assertEquals(pendingPayment.amountCents, 2250)
+        assertEquals(concurrentRetry.id, pendingPayment.id)
 
-        // Idempotent retry returns the same payment
+        // Cannot regenerate checkout link while a payment is actively pending
+        const pendingLinkRes = await request('POST', '/api/checkout', {
+          orderId,
+        } as CreateCheckoutLinkPayload)
+        assertEquals(pendingLinkRes.status, 409)
+        await pendingLinkRes.body?.cancel()
+
+        // Sequential idempotent retry returns the same payment
         const retrySameKeyRes = await request('POST', '/api/checkout/pay', {
           token: checkoutToken,
           idempotencyKey: 'pay_idem_001',
@@ -304,13 +321,20 @@ Deno.test({
         const failedOrder = await failedOrderRes.json() as OrderDto
         assertEquals(failedOrder.status, 'failed')
 
-        // Retry succeeds asynchronously
+        // Retry moves order back to pending and succeeds asynchronously
         const secondPayRes = await request('POST', '/api/checkout/pay', {
           token: retryToken,
           simulateOutcome: 'paid',
         } as PayCheckoutPayload)
         assertEquals(secondPayRes.status, 202)
         const secondPayment = await secondPayRes.json() as PaymentDto
+
+        const retryingOrderRes = await request(
+          'GET',
+          `/api/orders?orderId=${retryOrder.id}`,
+        )
+        const retryingOrder = await retryingOrderRes.json() as OrderDto
+        assertEquals(retryingOrder.status, 'pending')
 
         const paidPayment = await pollUntilSettled(secondPayment.id)
         assertEquals(paidPayment.status, 'paid')

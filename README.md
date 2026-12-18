@@ -37,12 +37,12 @@ docker --version
 docker compose version
 ```
 
-### 3. Clone & Configure Environment
+### 3. Clone the Repository
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/mohaskii/PayMe-Take-Home.git
 cd PayMe-Take-Home
-cp .env.example .env
 ```
+*(No manual `.env` setup needed—the tasks load `.env.example` directly for local development and `.env.test` for tests.)*
 
 ### 4. Start PostgreSQL
 Starts two isolated Postgres 16 containers:
@@ -124,6 +124,7 @@ curl "http://localhost:8000/api/payments?paymentId=<PAYMENT_ID>"
 src/
 ├── server.ts                  # HTTP server entry point
 ├── routes.ts                  # Composes route handlers into @01edu/api router
+├── env.ts                     # Centralized environment variables (@01edu/api/env)
 ├── db/
 │   ├── client.ts              # Postgres pool + withTransaction helper
 │   ├── migrate.ts             # Transactional SQL migration runner
@@ -186,7 +187,6 @@ I used **Antigravity** as an AI coding assistant during this exercise.
   - Guided code quality with a custom TypeScript rule file (`clean-ts-code.md`) enforcing one error path per workflow, early returns, small single-purpose functions, positively named booleans, and strict typing.
   - Worked step-by-step by entity (`products` → `orders` → `payments`) and asked for plain user-story walkthroughs to verify every design decision.
 - **How Outputs Were Validated & Modified**:
-
   - Verified everything against real PostgreSQL using `deno task check`, `deno task lint`, and `deno task test` (all 21 test steps passing).
   - Manually reviewed every AI-generated diff before keeping it, checking SQL queries, transaction boundaries, error paths, and validation logic rather than accepting the changes as-is.
 

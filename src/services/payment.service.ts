@@ -121,6 +121,14 @@ export const generateCheckoutLink = async (
     })
   }
 
+  const latestPayment = await findLatestPaymentByOrderId(order.id)
+  const hasPendingPayment = latestPayment?.status === 'pending'
+  if (hasPendingPayment) {
+    throw new respond.ConflictError({
+      message: 'A payment for this order is currently pending',
+    })
+  }
+
   const checkoutToken = `chk_${crypto.randomUUID().replaceAll('-', '')}`
   const expiresAt = new Date(Date.now() + ttlSeconds * 1000)
 
@@ -217,13 +225,26 @@ export const initiatePayment = async (
 
   let payment: Payment
   try {
-    payment = await insertPayment({
-      orderId: order.id,
-      amountCents: order.total_cents,
-      idempotencyKey: normalizedKey,
+    payment = await withTransaction(async (tx) => {
+      const created = await insertPayment(
+        {
+          orderId: order.id,
+          amountCents: order.total_cents,
+          idempotencyKey: normalizedKey,
+        },
+        tx,
+      )
+      if (order.status === 'failed') {
+        await updateOrderStatus({ orderId: order.id, status: 'pending' }, tx)
+      }
+      return created
     })
   } catch (error) {
     if (isPostgresUniqueViolation(error)) {
+      if (normalizedKey != null) {
+        const existing = await resolveIdempotentPayment(normalizedKey, order.id)
+        if (existing != null) return existing
+      }
       throw new respond.ConflictError({
         message: 'A payment for this order is already pending or completed',
       })

@@ -34,23 +34,26 @@ Deno.test({
 
     let orderId = ''
 
-    await t.step('insertOrder and insertOrderItems create an order with items', async () => {
-      const order = await insertOrder({ totalCents: 900 })
-      assertExists(order.id)
-      assertEquals(order.total_cents, 900)
-      assertEquals(order.status, 'pending')
-      assertEquals(order.checkout_token, null)
-      orderId = order.id
+    await t.step(
+      'insertOrder and insertOrderItems create an order with items',
+      async () => {
+        const order = await insertOrder({ totalCents: 900 })
+        assertExists(order.id)
+        assertEquals(order.total_cents, 900)
+        assertEquals(order.status, 'pending')
+        assertEquals(order.checkout_token, null)
+        orderId = order.id
 
-      const items = await insertOrderItems({
-        orderId,
-        items: [
-          { productId: coffee.id, quantity: 2, unitPriceCents: 350 },
-          { productId: cookie.id, quantity: 1, unitPriceCents: 200 },
-        ],
-      })
-      assertEquals(items.length, 2)
-    })
+        const items = await insertOrderItems({
+          orderId,
+          items: [
+            { productId: coffee.id, quantity: 2, unitPriceCents: 350 },
+            { productId: cookie.id, quantity: 1, unitPriceCents: 200 },
+          ],
+        })
+        assertEquals(items.length, 2)
+      },
+    )
 
     await t.step('findOrderById returns the order with its items', async () => {
       const found = await findOrderById(orderId)
@@ -59,7 +62,9 @@ Deno.test({
       assertEquals(found.total_cents, 900)
       assertEquals(found.items.length, 2)
 
-      const missing = await findOrderById('00000000-0000-0000-0000-000000000000')
+      const missing = await findOrderById(
+        '00000000-0000-0000-0000-000000000000',
+      )
       assertEquals(missing, null)
     })
 

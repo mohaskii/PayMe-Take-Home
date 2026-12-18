@@ -1,4 +1,11 @@
-import { ARR, type Asserted, NUM, OBJ, optional, STR } from '@01edu/api/validator'
+import {
+  ARR,
+  type Asserted,
+  NUM,
+  OBJ,
+  optional,
+  STR,
+} from '@01edu/api/validator'
 import type { Product } from '../models/product.ts'
 
 export const CreateProductInput = OBJ({
