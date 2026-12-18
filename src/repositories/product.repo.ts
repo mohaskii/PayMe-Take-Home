@@ -1,19 +1,19 @@
 import { type DbClient, sql } from '../db/client.ts'
 import type { Product } from '../models/product.ts'
 
-export interface CreateProductParams {
+type CreateProductParams = {
   name: string
   priceCents: number
   stockQuantity: number | null
 }
 
 export const insertProduct = async (
-  params: CreateProductParams,
+  { name, priceCents, stockQuantity }: CreateProductParams,
   db: DbClient = sql,
 ): Promise<Product> => {
   const [product] = await db<Product[]>`
     INSERT INTO products (name, price_cents, stock_quantity)
-    VALUES (${params.name}, ${params.priceCents}, ${params.stockQuantity})
+    VALUES (${name}, ${priceCents}, ${stockQuantity})
     RETURNING id, name, price_cents, stock_quantity, created_at
   `
   return product

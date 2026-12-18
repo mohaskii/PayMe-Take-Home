@@ -1,6 +1,6 @@
 import { sql } from './client.ts'
 
-export async function runMigrations() {
+export const runMigrations = async () => {
   await sql`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       filename TEXT PRIMARY KEY,

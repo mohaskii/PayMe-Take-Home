@@ -13,16 +13,16 @@ export const createProduct = async (
     })
   }
 
-  if (!Number.isInteger(priceCents) || priceCents <= 0) {
+  const isValidPrice = Number.isInteger(priceCents) && priceCents > 0
+  if (!isValidPrice) {
     throw new respond.BadRequestError({
       message: 'priceCents must be a positive integer',
     })
   }
 
-  if (
-    stockQuantity != null &&
-    (!Number.isInteger(stockQuantity) || stockQuantity < 0)
-  ) {
+  const isValidStock = stockQuantity == null ||
+    (Number.isInteger(stockQuantity) && stockQuantity >= 0)
+  if (!isValidStock) {
     throw new respond.BadRequestError({
       message: 'stockQuantity must be a non-negative integer',
     })
