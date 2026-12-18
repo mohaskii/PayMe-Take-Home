@@ -4,6 +4,7 @@ import type {
   CreateCheckoutLinkPayload,
   PayCheckoutPayload,
 } from '../dto/checkout.dto.ts'
+import { PAYMENT_SIMULATION_DELAY_MS } from '../env.ts'
 import type { OrderWithItems } from '../models/order.ts'
 import type { Payment } from '../models/payment.ts'
 import {
@@ -24,7 +25,6 @@ const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const DEFAULT_CHECKOUT_TTL_SECONDS = 900
-const DEFAULT_SIMULATION_DELAY_MS = 1500
 const SIMULATED_SUCCESS_RATE = 0.8
 
 type CheckoutLinkResult = {
@@ -44,14 +44,6 @@ type ProcessPaymentParams = {
   paymentId: string
   orderId: string
   simulateOutcome?: 'paid' | 'failed'
-}
-
-const getSimulationDelayMs = (): number => {
-  const raw = Deno.env.get('PAYMENT_SIMULATION_DELAY_MS')
-  if (raw == null) return DEFAULT_SIMULATION_DELAY_MS
-  const parsed = Number(raw)
-  const isValidDelay = Number.isInteger(parsed) && parsed >= 0
-  return isValidDelay ? parsed : DEFAULT_SIMULATION_DELAY_MS
 }
 
 const isPostgresUniqueViolation = (error: unknown): boolean => {
@@ -90,12 +82,11 @@ const processSimulatedPayment = async (
 }
 
 const schedulePaymentProcessing = (params: ProcessPaymentParams): void => {
-  const delayMs = getSimulationDelayMs()
   setTimeout(() => {
     processSimulatedPayment(params).catch((error) => {
       console.error('Failed to process simulated payment:', error)
     })
-  }, delayMs)
+  }, PAYMENT_SIMULATION_DELAY_MS)
 }
 
 export const generateCheckoutLink = async (

@@ -23,6 +23,8 @@ export const ListProductsResponse = OBJ({
   products: ARR(ProductResponse, 'List of products'),
 })
 
+export type ListProductsDto = Asserted<typeof ListProductsResponse>
+
 export const toProductDto = (product: Product): ProductDto => {
   return {
     id: product.id,

@@ -28,6 +28,8 @@ export const CheckoutLinkResponse = OBJ({
   expiresAt: STR('ISO 8601 expiry timestamp'),
 })
 
+export type CheckoutLinkDto = Asserted<typeof CheckoutLinkResponse>
+
 export const GetCheckoutInput = OBJ({
   token: STR('Checkout token from the checkout link'),
 })
@@ -69,6 +71,8 @@ export const CheckoutDetailsResponse = OBJ({
   expired: BOOL('Whether the checkout link is expired'),
   latestPayment: optional(PaymentResponse),
 })
+
+export type CheckoutDetailsDto = Asserted<typeof CheckoutDetailsResponse>
 
 export const toPaymentDto = (payment: Payment): PaymentDto => {
   return {

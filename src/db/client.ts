@@ -1,9 +1,7 @@
 import postgres from 'postgres'
+import { DATABASE_URL } from '../env.ts'
 
-const databaseUrl = Deno.env.get('DATABASE_URL') ||
-  'postgres://postgres:postgres@localhost:5432/payme'
-
-export const sql = postgres(databaseUrl)
+export const sql = postgres(DATABASE_URL)
 
 export type DbClient = typeof sql
 

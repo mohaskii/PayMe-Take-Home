@@ -1,11 +1,13 @@
 import { assertEquals, assertExists } from '@std/assert'
-import { sql } from '../db/client.ts'
+import { sql, withTransaction } from '../db/client.ts'
 import { runMigrations } from '../db/migrate.ts'
 import {
+  decrementProductStock,
   findProductById,
   findProductsByIds,
   insertProduct,
   listProducts,
+  lockProductsByIds,
 } from './product.repo.ts'
 
 const resetDb = async () => {
@@ -80,6 +82,35 @@ Deno.test({
       ])
       assertEquals(found.length, 2)
     })
+
+    await t.step(
+      'lockProductsByIds and decrementProductStock update tracked stock safely',
+      async () => {
+        await withTransaction(async (tx) => {
+          const locked = await lockProductsByIds([coffeeId, cardId], tx)
+          assertEquals(locked.length, 2)
+
+          const decremented = await decrementProductStock(
+            { productId: coffeeId, quantity: 4 },
+            tx,
+          )
+          assertExists(decremented)
+          assertEquals(decremented.stock_quantity, 6)
+
+          const oversell = await decrementProductStock(
+            { productId: coffeeId, quantity: 7 },
+            tx,
+          )
+          assertEquals(oversell, null)
+
+          const unlimited = await decrementProductStock(
+            { productId: cardId, quantity: 1 },
+            tx,
+          )
+          assertEquals(unlimited, null)
+        })
+      },
+    )
 
     await sql.end()
   },

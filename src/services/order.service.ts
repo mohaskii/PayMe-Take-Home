@@ -8,7 +8,10 @@ import {
   insertOrder,
   insertOrderItems,
 } from '../repositories/order.repo.ts'
-import { findProductsByIds } from '../repositories/product.repo.ts'
+import {
+  decrementProductStock,
+  lockProductsByIds,
+} from '../repositories/product.repo.ts'
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -17,6 +20,7 @@ type PricedOrderItem = {
   productId: string
   quantity: number
   unitPriceCents: number
+  tracksStock: boolean
 }
 
 const normalizeOrderItems = (
@@ -79,6 +83,7 @@ const buildPricedItems = (
       productId,
       quantity,
       unitPriceCents: product.price_cents,
+      tracksStock: product.stock_quantity != null,
     })
   }
 
@@ -92,8 +97,21 @@ export const createOrder = async (
   const productIds = [...quantityByProductId.keys()]
 
   return await withTransaction(async (tx) => {
-    const products = await findProductsByIds(productIds, tx)
+    const products = await lockProductsByIds(productIds, tx)
     const priced = buildPricedItems(quantityByProductId, products)
+
+    for (const item of priced.items) {
+      if (!item.tracksStock) continue
+      const updated = await decrementProductStock(
+        { productId: item.productId, quantity: item.quantity },
+        tx,
+      )
+      if (updated == null) {
+        throw new respond.ConflictError({
+          message: `Insufficient stock for product ${item.productId}`,
+        })
+      }
+    }
 
     const order = await insertOrder({ totalCents: priced.totalCents }, tx)
     const createdItems = await insertOrderItems(
