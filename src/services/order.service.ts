@@ -12,9 +12,7 @@ import {
   decrementProductStock,
   lockProductsByIds,
 } from '../repositories/product.repo.ts'
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { isPositiveInt32, isValidUuid } from '../utils/validation.ts'
 
 type PricedOrderItem = {
   productId: string
@@ -34,21 +32,30 @@ const normalizeOrderItems = (
 
   const quantityByProductId = new Map<string, number>()
   for (const { productId, quantity } of items) {
-    if (!UUID_REGEX.test(productId)) {
+    if (!isValidUuid(productId)) {
       throw new respond.BadRequestError({
         message: `Invalid productId: ${productId}`,
       })
     }
 
-    const isValidQuantity = Number.isInteger(quantity) && quantity > 0
+    const isValidQuantity = isPositiveInt32(quantity)
     if (!isValidQuantity) {
       throw new respond.BadRequestError({
-        message: 'Item quantity must be a positive integer',
+        message: 'Item quantity must be a positive 32-bit integer',
       })
     }
 
-    const currentQuantity = quantityByProductId.get(productId) ?? 0
-    quantityByProductId.set(productId, currentQuantity + quantity)
+    const normalizedProductId = productId.toLowerCase()
+    const mergedQuantity = (quantityByProductId.get(normalizedProductId) ?? 0) +
+      quantity
+    const isValidMergedQuantity = isPositiveInt32(mergedQuantity)
+    if (!isValidMergedQuantity) {
+      throw new respond.BadRequestError({
+        message: 'Combined item quantity exceeds maximum allowed value',
+      })
+    }
+
+    quantityByProductId.set(normalizedProductId, mergedQuantity)
   }
 
   return quantityByProductId
@@ -79,6 +86,13 @@ const buildPricedItems = (
     }
 
     totalCents += product.price_cents * quantity
+    const isValidTotal = isPositiveInt32(totalCents)
+    if (!isValidTotal) {
+      throw new respond.BadRequestError({
+        message: 'Order total exceeds maximum allowed amount',
+      })
+    }
+
     items.push({
       productId,
       quantity,
@@ -124,7 +138,7 @@ export const createOrder = async (
 }
 
 export const getOrder = async (orderId: string): Promise<OrderWithItems> => {
-  if (!UUID_REGEX.test(orderId)) {
+  if (!isValidUuid(orderId)) {
     throw new respond.BadRequestError({
       message: `Invalid orderId: ${orderId}`,
     })

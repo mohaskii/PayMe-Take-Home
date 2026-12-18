@@ -2,6 +2,7 @@ import { respond } from '@01edu/api/response'
 import type { CreateProductPayload } from '../dto/product.dto.ts'
 import type { Product } from '../models/product.ts'
 import { insertProduct, listProducts } from '../repositories/product.repo.ts'
+import { isNonNegativeInt32, isPositiveInt32 } from '../utils/validation.ts'
 
 export const createProduct = async (
   { name, priceCents, stockQuantity }: CreateProductPayload,
@@ -13,18 +14,18 @@ export const createProduct = async (
     })
   }
 
-  const isValidPrice = Number.isInteger(priceCents) && priceCents > 0
+  const isValidPrice = isPositiveInt32(priceCents)
   if (!isValidPrice) {
     throw new respond.BadRequestError({
-      message: 'priceCents must be a positive integer',
+      message: 'priceCents must be a positive 32-bit integer',
     })
   }
 
   const isValidStock = stockQuantity == null ||
-    (Number.isInteger(stockQuantity) && stockQuantity >= 0)
+    isNonNegativeInt32(stockQuantity)
   if (!isValidStock) {
     throw new respond.BadRequestError({
-      message: 'stockQuantity must be a non-negative integer',
+      message: 'stockQuantity must be a non-negative 32-bit integer',
     })
   }
 

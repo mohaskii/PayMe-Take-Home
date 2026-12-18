@@ -98,6 +98,11 @@ Deno.test({
         const latest = await findLatestPaymentByOrderId(order.id)
         assertExists(latest)
         assertEquals(latest.id, retry.id)
+
+        // Blocks creating a new pending payment once the order is already paid
+        await assertRejects(async () => {
+          await insertPayment({ orderId: order.id, amountCents: 900 })
+        })
       },
     )
 

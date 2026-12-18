@@ -134,6 +134,7 @@ src/
 ├── repositories/              # Pure SQL queries + colocated DB tests (*.repo.test.ts)
 ├── services/                  # Business rules, transactions, async payment simulation
 ├── handlers/                  # Thin HTTP route definitions
+├── utils/                     # Shared validation helpers (UUID, 32-bit integer bounds)
 └── api.test.ts                # End-to-end API & concurrency tests
 ```
 
@@ -142,7 +143,7 @@ src/
 2. **Relational Database (PostgreSQL) for ACID**: Multi-step operations (locking & decrementing stock + creating an order, or finalizing a payment + updating order status) run inside transactions so partial failures roll back cleanly.
 3. **Money in Integer Cents**: All prices and totals are stored as integer cents (`price_cents`, `total_cents`, `amount_cents`) to avoid floating-point rounding errors.
 4. **Unit Price Snapshots**: `order_items.unit_price_cents` saves the product price at order time, so later price changes never alter historical orders.
-5. **Database-Enforced Payment Rules**: Partial unique indexes on `payments` guarantee at the DB level that an order can have at most **one `paid` payment** and at most **one active `pending` payment**, while still allowing retries after a `failed` payment.
+
 
 ---
 
@@ -161,15 +162,15 @@ src/
 | Edge Case | How It's Handled |
 |---|---|
 | **Invalid product ID / missing product** | UUID format checked up front (`400 Bad Request`); missing products in DB return `404 Not Found`. |
-| **Invalid prices, stock, or quantities** | Validated in DTO schemas + service guards (`priceCents > 0`, integer `quantity > 0`, `stockQuantity >= 0`) → `400 Bad Request`. |
-| **Duplicate products in one order** | Quantities for the same `productId` are merged before checking stock and computing totals. |
+| **Invalid prices, stock, or quantities** | Validated in DTO schemas + service guards (32-bit integer bounds: `priceCents > 0`, `quantity > 0`, `stockQuantity >= 0`, and order total overflow checks) → `400 Bad Request`. |
+| **Duplicate products in one order** | Product UUIDs are normalized to lowercase and quantities for the same `productId` are merged before checking stock and computing totals. |
 | **Insufficient stock & concurrent orders** | Products are locked in deterministic UUID order (`ORDER BY id FOR UPDATE`) inside a transaction to prevent both overselling and deadlocks, backed by an atomic `WHERE stock_quantity >= quantity` update → `409 Conflict`. |
 | **Unlimited stock products** | `stockQuantity` is optional (`NULL` in DB); stock checks and decrements are skipped for unlimited items. |
-| **Double payment / duplicate pay requests** | Checked in the service (`409 Conflict`) and enforced by Postgres partial unique indexes (max 1 `paid` and max 1 `pending` payment per order). |
+| **Double payment / duplicate pay requests** | Order rows are locked (`FOR UPDATE`) inside the transaction before inserting a payment (`409 Conflict`), backed by a partial unique index `WHERE status IN ('pending', 'paid')` so a `pending` payment can never coexist with an already `paid` payment. |
 | **Safe network retries (Idempotency)** | Passing `idempotencyKey` on `POST /api/checkout/pay` returns the existing payment instead of creating a duplicate. Reusing the same key on a different order returns `409 Conflict`. |
 | **Failed payments & retries** | Failed payments atomically set both `payments.status` and `orders.status` to `failed` with a `failureReason`, and the customer can retry via the same checkout link. |
 | **Expired checkout links** | `GET /api/checkout` returns `expired: true`; `POST /api/checkout/pay` rejects with `410 Gone`. |
-| **State transition consistency** | `finalizePendingPayment` only updates rows `WHERE status = 'pending'`, and updates `orders.status` in the same transaction. |
+| **State transition consistency** | `finalizePendingPayment` only updates rows `WHERE status = 'pending'`, and `updateOrderStatus` runs in the same transaction with `AND status <> 'paid'` so a paid order can never be downgraded. |
 
 ---
 
@@ -182,7 +183,7 @@ I used **Antigravity** as an AI coding assistant during this exercise.
   - Writing repository tests and end-to-end API tests
   - Automating repetitive setup tasks (like configuring the RAM-backed `db-test` Postgres container)
   - Reviewing for edge cases and vulnerabilities (race conditions on stock, deadlocks, floating promises in async payment processing, input validation)
-- **Prompts & Rules Used**:
+- **Example Prompts & Rules Used**:
   - Guided code quality with a custom TypeScript rule file (`clean-ts-code.md`) enforcing one error path per workflow, early returns, small single-purpose functions, positively named booleans, and strict typing.
   - Worked step-by-step by entity (`products` → `orders` → `payments`) and asked for plain user-story walkthroughs to verify every design decision.
 - **How Outputs Were Validated & Modified**:

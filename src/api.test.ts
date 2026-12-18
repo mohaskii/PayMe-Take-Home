@@ -97,6 +97,20 @@ Deno.test({
       assertEquals(invalidRes.status, 400)
       await invalidRes.body?.cancel()
 
+      const overflowRes = await request('POST', '/api/products', {
+        name: 'Too Expensive',
+        priceCents: 3_000_000_000,
+      } as CreateProductPayload)
+      assertEquals(overflowRes.status, 400)
+      await overflowRes.body?.cancel()
+
+      const emptyNameRes = await request('POST', '/api/products', {
+        name: '   ',
+        priceCents: 100,
+      } as CreateProductPayload)
+      assertEquals(emptyNameRes.status, 400)
+      await emptyNameRes.body?.cancel()
+
       const listRes = await request('GET', '/api/products')
       assertEquals(listRes.status, 200)
       const list = await listRes.json() as ListProductsDto
@@ -108,7 +122,7 @@ Deno.test({
       async () => {
         const res = await request('POST', '/api/orders', {
           items: [
-            { productId: coffeeId, quantity: 1 },
+            { productId: coffeeId.toUpperCase(), quantity: 1 },
             { productId: coffeeId, quantity: 2 },
             { productId: cookieId, quantity: 1 },
             { productId: giftCardId, quantity: 1 },
@@ -142,6 +156,12 @@ Deno.test({
     await t.step(
       'Orders: reject invalid product, missing product, and insufficient stock',
       async () => {
+        const emptyItems = await request('POST', '/api/orders', {
+          items: [],
+        } as CreateOrderPayload)
+        assertEquals(emptyItems.status, 400)
+        await emptyItems.body?.cancel()
+
         const badUuid = await request('POST', '/api/orders', {
           items: [{ productId: 'not-a-uuid', quantity: 1 }],
         } as CreateOrderPayload)
@@ -160,10 +180,34 @@ Deno.test({
         await missing.body?.cancel()
 
         const noStock = await request('POST', '/api/orders', {
-          items: [{ productId: cookieId, quantity: 5 }],
+          items: [
+            { productId: coffeeId, quantity: 1 },
+            { productId: cookieId, quantity: 5 },
+          ],
         } as CreateOrderPayload)
         assertEquals(noStock.status, 409)
         await noStock.body?.cancel()
+
+        // Verify rollback: coffee stock must remain 7 after multi-item failure
+        const afterRollbackRes = await request('GET', '/api/products')
+        const { products } = await afterRollbackRes.json() as ListProductsDto
+        const coffee = products.find((product) => product.id === coffeeId)
+        assertEquals(coffee?.stockQuantity, 7)
+
+        // Product with 0 stock is valid to create, but ordering it returns 409
+        const outOfStockRes = await request('POST', '/api/products', {
+          name: 'Sold Out Shirt',
+          priceCents: 2000,
+          stockQuantity: 0,
+        } as CreateProductPayload)
+        assertEquals(outOfStockRes.status, 201)
+        const outOfStock = await outOfStockRes.json() as ProductDto
+
+        const orderOutOfStockRes = await request('POST', '/api/orders', {
+          items: [{ productId: outOfStock.id, quantity: 1 }],
+        } as CreateOrderPayload)
+        assertEquals(orderOutOfStockRes.status, 409)
+        await orderOutOfStockRes.body?.cancel()
       },
     )
 
@@ -301,6 +345,15 @@ Deno.test({
         } as CreateCheckoutLinkPayload)
         const { checkoutToken: retryToken } = await linkRes
           .json() as CheckoutLinkDto
+
+        // Reusing an idempotencyKey from a different order is rejected
+        const reusedKeyRes = await request('POST', '/api/checkout/pay', {
+          token: retryToken,
+          idempotencyKey: 'pay_idem_001',
+          simulateOutcome: 'paid',
+        } as PayCheckoutPayload)
+        assertEquals(reusedKeyRes.status, 409)
+        await reusedKeyRes.body?.cancel()
 
         // First attempt fails asynchronously
         const firstPayRes = await request('POST', '/api/checkout/pay', {

@@ -90,11 +90,27 @@ Deno.test({
       },
     )
 
-    await t.step('updateOrderStatus updates the order status', async () => {
-      const updated = await updateOrderStatus({ orderId, status: 'paid' })
-      assertExists(updated)
-      assertEquals(updated.status, 'paid')
-    })
+    await t.step(
+      'updateOrderStatus updates status and protects paid orders',
+      async () => {
+        const updated = await updateOrderStatus({ orderId, status: 'paid' })
+        assertExists(updated)
+        assertEquals(updated.status, 'paid')
+
+        const downgraded = await updateOrderStatus({
+          orderId,
+          status: 'failed',
+        })
+        assertEquals(downgraded, null)
+
+        const newLinkOnPaid = await setOrderCheckoutLink({
+          orderId,
+          checkoutToken: 'tok_after_paid',
+          checkoutExpiresAt: new Date(Date.now() + 900_000),
+        })
+        assertEquals(newLinkOnPaid, null)
+      },
+    )
 
     await sql.end()
   },

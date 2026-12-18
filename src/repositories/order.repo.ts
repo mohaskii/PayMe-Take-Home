@@ -102,6 +102,32 @@ export const findOrderByCheckoutToken = async (
   return { ...order, items }
 }
 
+export const lockOrderById = async (
+  id: string,
+  db: DbClient,
+): Promise<Order | null> => {
+  const [order] = await db<Order[]>`
+    SELECT id, total_cents, status, checkout_token, checkout_expires_at, created_at, updated_at
+    FROM orders
+    WHERE id = ${id}
+    FOR UPDATE
+  `
+  return order ?? null
+}
+
+export const lockOrderByCheckoutToken = async (
+  token: string,
+  db: DbClient,
+): Promise<Order | null> => {
+  const [order] = await db<Order[]>`
+    SELECT id, total_cents, status, checkout_token, checkout_expires_at, created_at, updated_at
+    FROM orders
+    WHERE checkout_token = ${token}
+    FOR UPDATE
+  `
+  return order ?? null
+}
+
 export const setOrderCheckoutLink = async (
   { orderId, checkoutToken, checkoutExpiresAt }: SetCheckoutLinkParams,
   db: DbClient = sql,
@@ -112,6 +138,7 @@ export const setOrderCheckoutLink = async (
         checkout_expires_at = ${checkoutExpiresAt},
         updated_at = NOW()
     WHERE id = ${orderId}
+      AND status <> 'paid'
     RETURNING id, total_cents, status, checkout_token, checkout_expires_at, created_at, updated_at
   `
   return order ?? null
@@ -126,6 +153,7 @@ export const updateOrderStatus = async (
     SET status = ${status},
         updated_at = NOW()
     WHERE id = ${orderId}
+      AND status <> 'paid'
     RETURNING id, total_cents, status, checkout_token, checkout_expires_at, created_at, updated_at
   `
   return order ?? null

@@ -40,15 +40,12 @@ CREATE TABLE IF NOT EXISTS payments (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Enforce at the database level that an order can never be paid more than once
--- or have multiple concurrent pending payments.
-CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_one_paid_per_order
+-- Enforce at the database level that an order can have at most one active
+-- ('pending') or completed ('paid') payment at any time, while still allowing
+-- retries after 'failed' payments.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_one_active_or_paid_per_order
   ON payments(order_id)
-  WHERE status = 'paid';
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_one_pending_per_order
-  ON payments(order_id)
-  WHERE status = 'pending';
+  WHERE status IN ('pending', 'paid');
 
 CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_payments_order_id ON payments(order_id);
