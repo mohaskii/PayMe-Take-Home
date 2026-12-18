@@ -1,20 +1,20 @@
 import { assertEquals, assertExists } from '@std/assert'
-import { sql } from '../src/db/client.ts'
-import { runMigrations } from '../src/db/migrate.ts'
+import { sql } from './db/client.ts'
+import { runMigrations } from './db/migrate.ts'
 import type {
   CheckoutDetailsDto,
   CheckoutLinkDto,
   CreateCheckoutLinkPayload,
   PayCheckoutPayload,
   PaymentDto,
-} from '../src/dto/checkout.dto.ts'
-import type { CreateOrderPayload, OrderDto } from '../src/dto/order.dto.ts'
+} from './dto/checkout.dto.ts'
+import type { CreateOrderPayload, OrderDto } from './dto/order.dto.ts'
 import type {
   CreateProductPayload,
   ListProductsDto,
   ProductDto,
-} from '../src/dto/product.dto.ts'
-import server from '../src/server.ts'
+} from './dto/product.dto.ts'
+import server from './server.ts'
 
 const request = async (
   method: string,

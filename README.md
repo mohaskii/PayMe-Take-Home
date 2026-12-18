@@ -133,8 +133,7 @@ src/
 ├── dto/                       # Request/response validation schemas (@01edu/api/validator)
 ├── repositories/              # Pure SQL queries + colocated DB tests (*.repo.test.ts)
 ├── services/                  # Business rules, transactions, async payment simulation
-└── handlers/                  # Thin HTTP route definitions
-tests/
+├── handlers/                  # Thin HTTP route definitions
 └── api.test.ts                # End-to-end API & concurrency tests
 ```
 

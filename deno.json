@@ -16,7 +16,7 @@
     "start": "deno serve --env-file=.env.example --allow-net --allow-env --allow-read src/server.ts",
     "migrate": "deno run --env-file=.env.example --allow-net --allow-env --allow-read src/db/migrate.ts",
     "test": "deno test --env-file=.env.test --allow-net --allow-env --allow-read",
-    "check": "deno check src/server.ts src/db/migrate.ts src/repositories/*.test.ts tests/*.ts",
+    "check": "deno check src/server.ts src/db/migrate.ts src/repositories/*.test.ts src/api.test.ts",
     "lint": "deno lint",
     "fmt": "deno fmt"
   }
